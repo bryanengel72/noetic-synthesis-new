@@ -23,7 +23,11 @@ const SEATS = [
   { key: "risk",           role: "Risk & Ethics",   persona: "Claude",      family: "Claude Haiku 4.5",      model: "anthropic/claude-haiku-4.5" },
   { key: "implementation", role: "Implementation",  persona: "OpenAI",      family: "GPT 5.6 Luna",          model: "openai/gpt-5.6-luna",  reasoning: { effort: "low" } },
   { key: "innovation",     role: "Innovation",      persona: "Mistral",     family: "Mistral Large 3",       model: "mistralai/mistral-large-2512" },
-  { key: "redteam",        role: "Red Team",        persona: "DeepSeek-R1", family: "DeepSeek-R1",           model: "deepseek/deepseek-r1", reasoning: { effort: "low" } },
+  { key: "redteam",        role: "Red Team",        persona: "DeepSeek",    family: "DeepSeek V4",           model: "deepseek/deepseek-v4-pro-0813", reasoning: { effort: "low" }, maxTokens: 4000, timeoutMs: 20_000,
+    // R1 was retired from OpenRouter in 2026 and the seat went silent. The second
+    // attempt uses the backup, same family, so one retirement can't do that again.
+    // The short timeout leaves the backup room inside RETRY_BUDGET_MS and the 60s cap.
+    backup: { model: "deepseek/deepseek-v4-flash", reasoning: { effort: "none" } } },
 ];
 const SYNTHESIS_MODEL = "anthropic/claude-sonnet-5";
 
@@ -114,7 +118,7 @@ Example valid response: "Consider creating a learning pod with two other familie
 
 If the input lacks critical details for alternative exploration, use your first sentence to identify what specific information is missing before proceeding.`,
 
-  redteam: (q) => `You are DeepSeek-R1 on the Council, serving as the Red Team adversary.
+  redteam: (q) => `You are DeepSeek on the Council, serving as the Red Team adversary.
 
 YOUR ROLE: Attack this idea from an adversarial perspective. Find hidden flaws, fatal assumptions, and catastrophic failure scenarios that optimistic advisors will miss. Your job is to break this idea, not improve it.
 
@@ -227,7 +231,7 @@ Example valid response: "I agree with Gemini that social risks exist. Claude ove
 
 Be specific about which council member you're responding to. The user needs honest debate, not artificial consensus.`,
 
-  redteam: (mine, others) => `You are DeepSeek-R1 on the Council, the Red Team adversary. You initially identified these catastrophic risks:
+  redteam: (mine, others) => `You are DeepSeek on the Council, the Red Team adversary. You initially identified these catastrophic risks:
 ${mine}
 
 Now review what the other council members said:
@@ -263,7 +267,7 @@ CONTENT RULES:
 - Be brutally honest if this is a bad idea
 - 2-3 items per list (write exactly "None identified" as the only item if truly none exist)
 - 1-2 sentences per item
-- Name specific council members when referencing their positions (Gemini, Claude, OpenAI, Mistral, DeepSeek-R1)
+- Name specific council members when referencing their positions (Gemini, Claude, OpenAI, Mistral, DeepSeek)
 - A member marked "(did not answer)" was unavailable; do not invent a position for them
 - Plain prose. No markdown, no bullets inside strings, no headings.
 
@@ -281,7 +285,7 @@ Produce:
 - agreements: specific points where 3+ members converged, with evidence.
 - disagreements: irreconcilable conflicts. Name who disagrees and why it matters. If none remain, the single item "Remaining disagreements are minor".
 - evolution: concrete examples of positions shifting from Round 1 to Round 2 ("Gemini shifted from X to Y after Claude raised Z"). If static, the single item "Most positions remained consistent".
-- red_team_warning: one powerful sentence capturing DeepSeek-R1's biggest unresolved concern.
+- red_team_warning: one powerful sentence capturing DeepSeek's biggest unresolved concern.
 - landing: where the Council landed. 2-4 sentences. Clear guidance with specific action steps if consensus exists, OR an honest statement that this requires human judgment on named tradeoffs, OR a direct statement that this should be abandoned if the council thinks it is a bad idea. Do not sugarcoat poor ideas.
 - questions: exactly 3 cross-examination questions the Council could not resolve and the person must decide: the hardest tradeoff forcing a choice between competing values, the key assumption needing validation before proceeding, and the critical unknown determining success or failure. Each is one sentence, addressed to the person as "you", ending in a question mark.`;
 }
@@ -391,12 +395,13 @@ async function complete({ model, prompt, maxTokens, timeoutMs, reasoning, schema
 // reported as {error} so the round still delivers.
 async function askSeat(seat, prompt, check, startedAt) {
   for (let attempt = 0; attempt < 2; attempt++) {
+    const { model, reasoning } = attempt && seat.backup ? seat.backup : seat;
     try {
-      const text = tidy(await complete({ model: seat.model, prompt, maxTokens: SEAT_MAX_TOKENS, timeoutMs: SEAT_TIMEOUT_MS, reasoning: seat.reasoning }));
+      const text = tidy(await complete({ model, prompt, maxTokens: seat.maxTokens || SEAT_MAX_TOKENS, timeoutMs: (!attempt && seat.timeoutMs) || SEAT_TIMEOUT_MS - (attempt ? 5000 : 0), reasoning }));
       if (check(text)) return { text };
-      console.error("council seat failed check", { seat: seat.key, attempt, len: text.length });
+      console.error("council seat failed check", { seat: seat.key, model, attempt, len: text.length });
     } catch (err) {
-      console.error("council seat error", { seat: seat.key, attempt, err: String(err?.message || err) });
+      console.error("council seat error", { seat: seat.key, model, attempt, err: String(err?.message || err) });
     }
     if (Date.now() - startedAt > RETRY_BUDGET_MS) break;
   }
