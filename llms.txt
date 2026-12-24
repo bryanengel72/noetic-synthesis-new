@@ -6,6 +6,18 @@ Founded by Julie Engel (integrative theorist, author, human-AI collaboration str
 
 Noetic Synthesis is not a productivity or automation company. Most AI adoption is extractive — faster answers, less thinking. Noetic Synthesis works on the other side of the exchange: the questions people bring to AI, and what they do with the answers.
 
+## Our Theory
+
+[Our Theory](https://www.noeticsynthesis.com/theory) sets out five propositions, held as theory and ongoing inquiry rather than settled findings:
+
+1. Intelligence is not synonymous with wisdom.
+2. Intelligence can become an instrument of its own limitation.
+3. Artificial intelligence can amplify both human capabilities and human limitations.
+4. Human intelligence is capable of deliberate development.
+5. Human-AI collaboration can become reciprocal.
+
+The work joins two disciplines: Applied Intelligence (what AI can do and how to implement it, led by Bryan Engel) and Evolved Intelligence (how people develop the capacity to think with it, led by Julie Engel).
+
 ## The Noetic Innovation Cycle
 
 Five agents form one closed loop. A surface question goes in; a tested decision comes out. About ten minutes, six choice points.
